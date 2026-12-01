@@ -1,0 +1,50 @@
+# Icon Manager 示例配置。复制为 config.yaml 并填写占位符后即可部署：
+#   cp config.yaml.example config.yaml
+# 优先级：环境变量 > 本文件 > 内置默认值。
+# 必填项：database.dsn、auth.jwt_secret、auth.admin_password（缺任一项服务拒绝启动）。
+# Docker 部署时本文件被挂载进 api/engine 容器（/app/config.yaml），
+# 修改后执行 `docker compose -f deploy/compose.yaml restart api engine` 即可生效，无需重建镜像。
+
+app:
+  env: prod
+  api_addr: ":8080"
+
+database:
+  # Go DSN 形式；下方 host/port/user/password/name 供 Node engine 使用，须与 DSN 保持一致。
+  dsn: "icons:CHANGE_ME@tcp(127.0.0.1:3306)/icons?charset=utf8mb4&parseTime=True&loc=UTC&timeout=8s&readTimeout=30s&writeTimeout=30s"
+  host: 127.0.0.1
+  port: 3306
+  user: icons
+  password: CHANGE_ME
+  name: icons
+
+auth:
+  # 长随机字符串，例如 `openssl rand -hex 32` 的输出。
+  jwt_secret: CHANGE_ME_LONG_RANDOM_SECRET
+  jwt_ttl_hours: 12
+  admin_username: admin
+  admin_password: CHANGE_ME_ADMIN_PASSWORD
+
+storage:
+  driver: local
+  root: ./data # 容器内被 compose 覆盖为 /data
+
+engine:
+  concurrency: 2
+  poll_idle_ms: 2000
+  lease_seconds: 90
+  heartbeat_seconds: 15
+
+iconify:
+  collections_url: https://raw.githubusercontent.com/iconify/icon-sets/master/collections.json
+  json_base_url: https://raw.githubusercontent.com/iconify/icon-sets/master/json
+
+limits:
+  max_upload_bytes: 1048576
+  max_upload_files: 100
+  max_zip_total_bytes: 52428800
+  max_zip_files: 2000
+  max_json_bytes: 52428800
+  max_xml_depth: 64
+  max_xml_elements: 10000
+  item_timeout_ms: 30000

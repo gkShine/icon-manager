@@ -9,7 +9,7 @@
 | `frontend/` | Vue3 + TS + Vite + Element Plus + Pinia + `@iconify/vue` | UI；**绝不 `v-html`，绝不请求公共 Iconify API**，仅渲染本地注册图标 |
 | `backend/` | Go (Gin + GORM + JWT) | REST API、认证、元数据、任务编排、存储原始字节。**不解析 SVG/XML，不序列化 IconifyJSON** |
 | `icon-engine/` | Node22 + TS + `@iconify/tools` + `saxes` | 无公网端口的 worker：SVG 安全管线、IconifyJSON 构建/校验、上游同步 |
-| 远程 MariaDB | `192.168.50.223:3306` | 元数据 + DB 任务队列 `engine_task`（乐观领取 + 租约/心跳/reaper） |
+| 远程 MySQL/MariaDB | `config.yaml` 的 `database.dsn` | 元数据 + DB 任务队列 `engine_task`（乐观领取 + 租约/心跳/reaper） |
 | `data/` | 文件系统 | `original/ processed/ cache/iconify/ exports/ tmp/`，api 与 engine 共享 |
 
 任务协议、安全管线与确定性导出的细节见 `docs/`。
@@ -17,7 +17,7 @@
 ## 快速开始（本地三服务）
 
 ```bash
-cp .env.example .env          # 填 DATABASE_DSN / JWT_SECRET / ADMIN_PASSWORD / STORAGE_ROOT=./data
+cp config.yaml.example config.yaml   # 填 database.dsn / auth.jwt_secret / auth.admin_password
 pnpm install
 
 # 三个终端（或分别 make dev-api / dev-engine / dev-web）
@@ -26,16 +26,16 @@ pnpm install
 (cd frontend && pnpm dev)             # :5173  代理 /api -> :8080
 ```
 
-打开 http://localhost:5173 ，用 `.env` 中的 `ADMIN_USERNAME` / `ADMIN_PASSWORD` 登录。
+打开 http://localhost:5173 ，用 `config.yaml` 中的 `auth.admin_username` / `auth.admin_password` 登录。
 
 ## Docker Compose 部署
 
 ```bash
-cp .env.example .env          # STORAGE_ROOT 在容器内被覆盖为 /data
+cp config.yaml.example config.yaml   # 填数据库与凭证；STORAGE_ROOT 在容器内被覆盖为 /data
 make up                       # docker compose -f deploy/compose.yaml up --build -d
 ```
 
-经 nginx 访问 http://localhost:8088 （SPA + `/api` 同源代理）。`api` 与 `engine` 共享 `../data:/data` 卷，直连 LAN 数据库。
+经 nginx 访问 http://localhost:8088 （SPA + `/api` 同源代理）。`api` 与 `engine` 共享 `../data:/data` 卷，并挂载 `config.yaml`（改配置后 `docker compose -f deploy/compose.yaml restart api engine` 即生效，无需重建镜像）。
 
 ```bash
 make logs    # 跟踪日志
@@ -64,7 +64,7 @@ make verify FILE=data/exports/gokuai/1.0.0/gokuai.json   # 校验导出（valida
 
 ## 安全要点
 
-- 凭据仅在 `.env`（gitignore），日志脱敏；**MVP 跑通后轮换 DB 密码**。
+- 凭据仅在 `config.yaml` / `.env`（均 gitignore，示例见 `config.yaml.example`），日志脱敏；**部署后轮换 DB 密码**。
 - 所有 SVG / IconifyJSON 视为不可信：尺寸限制 → `saxes` 预检（拒 DOCTYPE/实体/script/foreignObject，深度≤64、元素≤10k）→ `cleanupSVG` → 条件 `parseColors`（仅单色转 `currentColor`，多色保留）→ `runSVGO` → 再校验。
 - 存储 key 一律服务端生成（uuid/hash），绝不用用户文件名；路径守卫拒 `..`/绝对路径，resolve 后校验仍在 root 内。
 - 导出确定性：快照唯一输入、稳定键序、无时间戳；版本冲突在完成事务内检查。
