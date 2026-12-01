@@ -28,7 +28,7 @@ pnpm install
 
 打开 http://localhost:5173 ，用 `config.yaml` 中的 `auth.admin_username` / `auth.admin_password` 登录。
 
-## Docker Compose 部署
+## Docker Compose 部署（本地构建）
 
 ```bash
 cp config.yaml.example config.yaml   # 填数据库与凭证；STORAGE_ROOT 在容器内被覆盖为 /data
@@ -42,6 +42,62 @@ make logs    # 跟踪日志
 make ps      # 服务状态
 make down    # 停止
 ```
+
+## Docker Hub 镜像编排安装（推荐，无需本地构建）
+
+预构建镜像（`latest` 标签，与仓库代码一致）：
+
+| 镜像 | 说明 |
+| --- | --- |
+| `docker.io/s6733758/icon-manager-api` | Go API（Alpine，非 root 运行） |
+| `docker.io/s6733758/icon-manager-engine` | Node22 图标安全处理引擎（无公网端口） |
+| `docker.io/s6733758/icon-manager-web` | nginx + 前端静态资源（SPA + `/api` 同源代理） |
+
+前置条件：Docker 20.10+ 与 compose v2 插件；一个可达的 MySQL/MariaDB 实例（先建好库与账号，表结构由 api 启动时自动迁移）。
+
+### 方式 A：克隆仓库
+
+```bash
+git clone https://github.com/gkShine/icon-manager.git
+cd icon-manager
+cp config.yaml.example config.yaml
+vi config.yaml        # 填 database.dsn / auth.jwt_secret / auth.admin_password
+docker compose -f deploy/compose.hub.yaml up -d
+```
+
+### 方式 B：只下载编排文件（不克隆）
+
+```bash
+mkdir -p icon-manager/deploy/nginx && cd icon-manager
+curl -fsSL https://raw.githubusercontent.com/gkShine/icon-manager/main/deploy/compose.hub.yaml -o deploy/compose.hub.yaml
+curl -fsSL https://raw.githubusercontent.com/gkShine/icon-manager/main/deploy/nginx/default.conf -o deploy/nginx/default.conf
+curl -fsSL https://raw.githubusercontent.com/gkShine/icon-manager/main/config.yaml.example -o config.yaml
+vi config.yaml        # 填三个占位符：数据库 DSN、JWT 密钥、管理员密码
+docker compose -f deploy/compose.hub.yaml up -d
+```
+
+### 访问与验证
+
+- 打开 http://localhost:8088 ，用 `config.yaml` 的 `auth.admin_username` / `auth.admin_password` 登录。
+- 首次启动 api 执行迁移 + 种子管理员（远程 DB 约 1–3 分钟）；engine/web 等待 api 健康检查通过后才启动，期间 `ps` 显示 starting 属正常。
+- `data/`（original/processed/cache/exports）自动创建于 config.yaml 同级目录，api 与 engine 共享。
+
+### 常用操作
+
+```bash
+docker compose -f deploy/compose.hub.yaml logs -f             # 跟踪日志
+docker compose -f deploy/compose.hub.yaml ps                  # 服务状态
+docker compose -f deploy/compose.hub.yaml pull && \
+docker compose -f deploy/compose.hub.yaml up -d               # 升级到最新镜像
+docker compose -f deploy/compose.hub.yaml restart api engine  # 修改 config.yaml 后生效
+docker compose -f deploy/compose.hub.yaml down                # 停止（不删数据）
+```
+
+### 说明
+
+- 镜像不含任何凭证；数据库 / JWT / 管理员密码均经挂载的 `config.yaml` 注入（优先级：环境变量 > config.yaml > 内置默认值）。
+- 改对外端口：编辑 `deploy/compose.hub.yaml` 中 web 的 `ports: "8088:80"`。
+- 需要本地构建或改代码时用 `deploy/compose.yaml`（见上一节）。
 
 ## 常用命令
 
