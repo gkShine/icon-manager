@@ -1,0 +1,42 @@
+# Dependencies
+node_modules/
+frontend/node_modules/
+icon-engine/node_modules/
+
+# Build output
+dist/
+frontend/dist/
+icon-engine/dist/
+backend/bin/
+backend/tmp/
+
+# Environment / secrets
+.env
+.env.local
+*.env.local
+deploy/.env
+
+# Runtime storage
+data/
+!data/.gitkeep
+
+# Go
+backend/vendor/
+*.test
+*.out
+
+# Logs
+*.log
+logs/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.swp
+.qoder/
+
+# pnpm
+.pnpm-store/
+# Local secrets/config
+config.yaml

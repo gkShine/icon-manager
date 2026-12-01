@@ -1,0 +1,78 @@
+name: icon-manager
+
+services:
+  api:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    environment:
+      APP_ENV: prod
+      API_ADDR: ":8080"
+      STORAGE_ROOT: /data
+    volumes:
+      - ../data:/data
+      - ../config.yaml:/app/config.yaml:ro
+    expose:
+      - "8080"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/api/v1/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      # 远程 DB 较慢，AutoMigrate+seed 约需 3 分钟，start_period 须覆盖启动期。
+      start_period: 240s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  engine:
+    build:
+      context: ..
+      dockerfile: icon-engine/Dockerfile
+    environment:
+      NODE_ENV: production
+      STORAGE_ROOT: /data
+    volumes:
+      - ../data:/data
+      - ../config.yaml:/app/config.yaml:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "import('./dist/db.js').then(m=>m.pingDb()).then(()=>process.exit(0)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  web:
+    build:
+      context: ..
+      dockerfile: frontend/Dockerfile
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "8088:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

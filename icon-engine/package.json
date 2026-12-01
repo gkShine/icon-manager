@@ -1,0 +1,34 @@
+{
+  "name": "@icon-manager/icon-engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Node.js icon processing worker (SVG sanitize + IconifyJSON build/validate) using @iconify/tools",
+  "main": "dist/index.js",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "node dist/index.js",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "verify-export": "tsx src/scripts/verify-export.ts"
+  },
+  "dependencies": {
+    "@iconify/tools": "^4.1.0",
+    "@iconify/utils": "^2.3.0",
+    "@vue/compiler-sfc": "^3.5.12",
+    "js-yaml": "^5.5.0",
+    "jszip": "^3.10.1",
+    "mysql2": "^3.11.0",
+    "pino": "^9.4.0",
+    "saxes": "^6.0.0",
+    "yauzl": "^3.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.7.0",
+    "@types/yauzl": "^2.10.3",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  }
+}

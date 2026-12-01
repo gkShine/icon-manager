@@ -1,0 +1,15 @@
+{
+  "name": "icon-manager",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Private enterprise icon asset management platform (Vue3 + Go + Node icon-engine)",
+  "scripts": {
+    "dev:web": "pnpm --filter @icon-manager/frontend dev",
+    "dev:engine": "pnpm --filter @icon-manager/icon-engine dev",
+    "build:web": "pnpm --filter @icon-manager/frontend build",
+    "build:engine": "pnpm --filter @icon-manager/icon-engine build",
+    "test:engine": "pnpm --filter @icon-manager/icon-engine test",
+    "build": "pnpm build:engine && pnpm build:web"
+  },
+  "packageManager": "pnpm@10.30.2"
+}

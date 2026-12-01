@@ -1,0 +1,75 @@
+# Icon Manager
+
+私有化企业图标资产管理平台。核心闭环：**公共图标搜索 / SVG 上传 → 预览与安全处理 → 导入企业图标库 → 分类 / 标签 / 收藏 → 选择导出范围 → 生成标准 IconifyJSON → Vue 项目通过 `@iconify/vue` 使用**。
+
+## 架构（三服务 + 远程 DB + 共享存储）
+
+| 组件 | 技术 | 职责 |
+| --- | --- | --- |
+| `frontend/` | Vue3 + TS + Vite + Element Plus + Pinia + `@iconify/vue` | UI；**绝不 `v-html`，绝不请求公共 Iconify API**，仅渲染本地注册图标 |
+| `backend/` | Go (Gin + GORM + JWT) | REST API、认证、元数据、任务编排、存储原始字节。**不解析 SVG/XML，不序列化 IconifyJSON** |
+| `icon-engine/` | Node22 + TS + `@iconify/tools` + `saxes` | 无公网端口的 worker：SVG 安全管线、IconifyJSON 构建/校验、上游同步 |
+| 远程 MariaDB | `192.168.50.223:3306` | 元数据 + DB 任务队列 `engine_task`（乐观领取 + 租约/心跳/reaper） |
+| `data/` | 文件系统 | `original/ processed/ cache/iconify/ exports/ tmp/`，api 与 engine 共享 |
+
+任务协议、安全管线与确定性导出的细节见 `docs/`。
+
+## 快速开始（本地三服务）
+
+```bash
+cp .env.example .env          # 填 DATABASE_DSN / JWT_SECRET / ADMIN_PASSWORD / STORAGE_ROOT=./data
+pnpm install
+
+# 三个终端（或分别 make dev-api / dev-engine / dev-web）
+(cd backend && go run ./cmd/server)   # :8080  迁移 + 种子管理员
+(cd icon-engine && pnpm dev)          # 领取任务
+(cd frontend && pnpm dev)             # :5173  代理 /api -> :8080
+```
+
+打开 http://localhost:5173 ，用 `.env` 中的 `ADMIN_USERNAME` / `ADMIN_PASSWORD` 登录。
+
+## Docker Compose 部署
+
+```bash
+cp .env.example .env          # STORAGE_ROOT 在容器内被覆盖为 /data
+make up                       # docker compose -f deploy/compose.yaml up --build -d
+```
+
+经 nginx 访问 http://localhost:8088 （SPA + `/api` 同源代理）。`api` 与 `engine` 共享 `../data:/data` 卷，直连 LAN 数据库。
+
+```bash
+make logs    # 跟踪日志
+make ps      # 服务状态
+make down    # 停止
+```
+
+## 常用命令
+
+```bash
+make build         # 编译 engine + frontend
+make vet           # go vet + go test
+make test-engine   # engine vitest（恶意 SVG fixtures）
+make verify FILE=data/exports/gokuai/1.0.0/gokuai.json   # 校验导出（validateIconSet + 逐图标 toSVG + sha256）
+```
+
+## 端到端验证 recipe
+
+1. 登录 → 建库 `gokuai`。
+2. 上传单色 / 多色 / 恶意 SVG → 轮询任务 → 2 成功（单色转 `currentColor`、多色保留）+ 1 安全错误。
+3. 同步公共目录 → 按需缓存 `lucide` → 导入 3 图标（带来源/许可证）。
+4. 导出预览（数量 + 许可证警告）→ 创建导出 → `data/exports/gokuai/1.0.0/{gokuai.json,licenses.json,manifest.json}`。
+5. `make verify` 校验；同快照同 sha256；同版本异内容 → `EXPORT_VERSION_CONFLICT`。
+6. 浏览器「渲染验证」页加载导出 JSON，`addCollection` 离线渲染全部图标（Network 零 `api.iconify.design` 请求）。
+7. 无 token 下载 → 401；`kill -9` engine → 租约到期重领幂等完成。
+
+## 安全要点
+
+- 凭据仅在 `.env`（gitignore），日志脱敏；**MVP 跑通后轮换 DB 密码**。
+- 所有 SVG / IconifyJSON 视为不可信：尺寸限制 → `saxes` 预检（拒 DOCTYPE/实体/script/foreignObject，深度≤64、元素≤10k）→ `cleanupSVG` → 条件 `parseColors`（仅单色转 `currentColor`，多色保留）→ `runSVGO` → 再校验。
+- 存储 key 一律服务端生成（uuid/hash），绝不用用户文件名；路径守卫拒 `..`/绝对路径，resolve 后校验仍在 root 内。
+- 导出确定性：快照唯一输入、稳定键序、无时间戳；版本冲突在完成事务内检查。
+- 前端仅经认证 API 取缓存 JSON 后 `addIcon`/`addCollection` 渲染，源码只读 `<pre>`，下载用 axios blob（Bearer）。
+
+## 明确延后（schema 已预留）
+
+图标版本历史 + 上游更新 diff/确认流、操作审计写入、cron 定时同步、`exports/{id}/diff`（501）、许可证审核后台、npm 包导出、RBAC/多用户、Redis、S3、aliases 编辑 UI、语义/中文搜索。

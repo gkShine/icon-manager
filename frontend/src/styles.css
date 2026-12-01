@@ -1,0 +1,186 @@
+/* ===== Art Design Pro 风格设计系统 ===== */
+:root {
+  /* 品牌主色 */
+  --im-primary: #5d87ff;
+  --im-primary-dark: #4a6fd9;
+  --im-primary-light: #ecf2ff;
+  --im-primary-lighter: #f5f8ff;
+
+  /* 中性色 */
+  --im-bg: #f0f2f5;
+  --im-surface: #ffffff;
+  --im-border: #e5e6eb;
+  --im-border-light: #f0f0f0;
+  --im-text: #1d2129;
+  --im-text-regular: #4e5969;
+  --im-text-secondary: #86909c;
+
+  /* 圆角 / 阴影 */
+  --im-radius: 12px;
+  --im-radius-sm: 8px;
+  --im-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  --im-shadow-hover: 0 6px 24px rgba(93, 135, 255, 0.12);
+
+  /* Element Plus 主题覆盖 */
+  --el-color-primary: #5d87ff;
+  --el-color-primary-dark-2: #4a6fd9;
+  --el-color-primary-light-3: #8aa9ff;
+  --el-color-primary-light-5: #aec4ff;
+  --el-color-primary-light-7: #d2dfff;
+  --el-color-primary-light-8: #e3ebff;
+  --el-color-primary-light-9: #ecf2ff;
+  --el-border-radius-base: 8px;
+  --el-border-radius-small: 6px;
+  --el-border-color: #e5e6eb;
+  --el-border-color-light: #f0f0f0;
+  --el-text-color-primary: #1d2129;
+  --el-text-color-regular: #4e5969;
+  --el-text-color-secondary: #86909c;
+  --el-fill-color-blank: #ffffff;
+  --el-bg-color: #ffffff;
+  --el-bg-color-page: #f0f2f5;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    'PingFang SC', 'Microsoft YaHei', sans-serif;
+  background: var(--im-bg);
+  color: var(--im-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ===== 页面骨架 ===== */
+.im-page {
+  padding: 24px;
+}
+
+.im-page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.im-page-title {
+  font-size: 22px;
+  font-weight: 700;
+  margin: 0;
+  color: var(--im-text);
+  letter-spacing: 0.2px;
+}
+
+.im-card {
+  background: var(--im-surface);
+  border: 1px solid var(--im-border-light);
+  border-radius: var(--im-radius);
+  padding: 20px;
+  box-shadow: var(--im-shadow);
+}
+
+.im-muted {
+  color: var(--im-text-secondary);
+  font-size: 13px;
+}
+
+.im-hint {
+  color: var(--im-text-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.im-icon-svg {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.im-empty {
+  padding: 56px 0;
+  text-align: center;
+  color: var(--im-text-secondary);
+}
+
+.im-grid-scroll {
+  height: calc(100vh - 280px);
+  overflow-y: auto;
+  border: 1px solid var(--im-border-light);
+  border-radius: var(--im-radius);
+  background: var(--im-surface);
+  box-shadow: var(--im-shadow);
+  padding: 8px;
+}
+
+.im-source-pre {
+  background: #1e1e2e;
+  color: #cdd6f4;
+  padding: 14px;
+  border-radius: var(--im-radius-sm);
+  overflow: auto;
+  font-size: 12px;
+  max-height: 320px;
+}
+
+/* ===== 通用卡片标题 ===== */
+.im-card-title {
+  margin: 0 0 16px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--im-text);
+}
+
+/* ===== Element Plus 组件微调 ===== */
+.el-button--primary {
+  --el-button-bg-color: var(--im-primary);
+  --el-button-border-color: var(--im-primary);
+  --el-button-hover-bg-color: var(--im-primary-dark);
+  --el-button-hover-border-color: var(--im-primary-dark);
+  font-weight: 500;
+}
+
+.el-card,
+.el-dialog {
+  border-radius: var(--im-radius);
+}
+
+.el-dialog__header {
+  font-weight: 600;
+}
+
+.el-table {
+  --el-table-border-color: var(--im-border-light);
+  --el-table-header-bg-color: #fafbfc;
+  --el-table-header-text-color: var(--im-text-regular);
+}
+
+.el-menu {
+  border-right: none;
+}
+
+/* 滚动条美化 */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: #d4d7de;
+  border-radius: 8px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #b8bcc6;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
