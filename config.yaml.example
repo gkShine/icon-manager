@@ -10,7 +10,12 @@ app:
   api_addr: ":8080"
 
 database:
+  # 支持 mysql（MySQL/MariaDB）与 postgres（PostgreSQL）。driver 留空时按 DSN 自动识别。
   # Go DSN 形式；下方 host/port/user/password/name 供 Node engine 使用，须与 DSN 保持一致。
+  # PostgreSQL 示例（改用 PG 时替换 dsn 并将 port 改为 5432；engine 可直接解析 postgres:// DSN）：
+  #   driver: postgres
+  #   dsn: "postgres://icons:CHANGE_ME@127.0.0.1:5432/icons?sslmode=disable"
+  driver: mysql
   dsn: "icons:CHANGE_ME@tcp(127.0.0.1:3306)/icons?charset=utf8mb4&parseTime=True&loc=UTC&timeout=8s&readTimeout=30s&writeTimeout=30s"
   host: 127.0.0.1
   port: 3306

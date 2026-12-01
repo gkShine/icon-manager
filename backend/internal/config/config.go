@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -13,12 +14,13 @@ type Config struct {
 	AppEnv  string
 	APIAddr string
 
-	DatabaseDSN string
-	DBHost      string
-	DBPort      int
-	DBUser      string
-	DBPassword  string
-	DBName      string
+	DatabaseDSN    string
+	DatabaseDriver string
+	DBHost         string
+	DBPort         int
+	DBUser         string
+	DBPassword     string
+	DBName         string
 
 	JWTSecret     string
 	JWTTTLHours   int
@@ -50,6 +52,7 @@ type fileConfig struct {
 	} `yaml:"app"`
 	Database struct {
 		DSN      string `yaml:"dsn"`
+		Driver   string `yaml:"driver"`
 		Host     string `yaml:"host"`
 		Port     int    `yaml:"port"`
 		User     string `yaml:"user"`
@@ -114,35 +117,42 @@ func Load() (*Config, error) {
 	}
 
 	c := &Config{
-		AppEnv:                  pickStr("APP_ENV", fc.App.Env, "dev"),
-		APIAddr:                 pickStr("API_ADDR", fc.App.APIAddr, ":8080"),
-		DatabaseDSN:             pickStr("DATABASE_DSN", fc.Database.DSN, ""),
-		DBHost:                  pickStr("DB_HOST", fc.Database.Host, "127.0.0.1"),
-		DBPort:                  pickInt("DB_PORT", fc.Database.Port, 3306),
-		DBUser:                  pickStr("DB_USER", fc.Database.User, "icons"),
-		DBPassword:              pickStr("DB_PASSWORD", fc.Database.Password, ""),
-		DBName:                  pickStr("DB_NAME", fc.Database.Name, "icons"),
-		JWTSecret:               pickStr("JWT_SECRET", fc.Auth.JWTSecret, ""),
-		JWTTTLHours:             pickInt("JWT_TTL_HOURS", fc.Auth.JWTTTLHours, 12),
-		AdminUsername:           pickStr("ADMIN_USERNAME", fc.Auth.AdminUsername, "admin"),
-		AdminPassword:           pickStr("ADMIN_PASSWORD", fc.Auth.AdminPassword, ""),
-		StorageDriver:           pickStr("STORAGE_DRIVER", fc.Storage.Driver, "local"),
-		StorageRoot:             pickStr("STORAGE_ROOT", fc.Storage.Root, "./data"),
-		EngineConcurrency:       pickInt("ENGINE_CONCURRENCY", fc.Engine.Concurrency, 2),
-		EnginePollIdleMS:        pickInt("ENGINE_POLL_IDLE_MS", fc.Engine.PollIdleMS, 2000),
-		EngineLeaseSeconds:      pickInt("ENGINE_LEASE_SECONDS", fc.Engine.LeaseSeconds, 90),
-		EngineHeartbeatSeconds:  pickInt("ENGINE_HEARTBEAT_SECONDS", fc.Engine.HeartbeatSeconds, 15),
-		IconifyCollectionsURL:   pickStr("ICONIFY_COLLECTIONS_URL", fc.Iconify.CollectionsURL, "https://raw.githubusercontent.com/iconify/icon-sets/master/collections.json"),
-		IconifyJSONBaseURL:      pickStr("ICONIFY_JSON_BASE_URL", fc.Iconify.JSONBaseURL, "https://raw.githubusercontent.com/iconify/icon-sets/master/json"),
-		MaxUploadBytes:          pickInt64("MAX_UPLOAD_BYTES", fc.Limits.MaxUploadBytes, 1048576),
-		MaxUploadFiles:          pickInt("MAX_UPLOAD_FILES", fc.Limits.MaxUploadFiles, 100),
-		MaxZipTotalBytes:        pickInt64("MAX_ZIP_TOTAL_BYTES", fc.Limits.MaxZipTotalBytes, 52428800),
-		MaxZipFiles:             pickInt("MAX_ZIP_FILES", fc.Limits.MaxZipFiles, 2000),
-		MaxJSONBytes:            pickInt64("MAX_JSON_BYTES", fc.Limits.MaxJSONBytes, 10485760),
+		AppEnv:                 pickStr("APP_ENV", fc.App.Env, "dev"),
+		APIAddr:                pickStr("API_ADDR", fc.App.APIAddr, ":8080"),
+		DatabaseDSN:            pickStr("DATABASE_DSN", fc.Database.DSN, ""),
+		DBHost:                 pickStr("DB_HOST", fc.Database.Host, "127.0.0.1"),
+		DBPort:                 pickInt("DB_PORT", fc.Database.Port, 3306),
+		DBUser:                 pickStr("DB_USER", fc.Database.User, "icons"),
+		DBPassword:             pickStr("DB_PASSWORD", fc.Database.Password, ""),
+		DBName:                 pickStr("DB_NAME", fc.Database.Name, "icons"),
+		JWTSecret:              pickStr("JWT_SECRET", fc.Auth.JWTSecret, ""),
+		JWTTTLHours:            pickInt("JWT_TTL_HOURS", fc.Auth.JWTTTLHours, 12),
+		AdminUsername:          pickStr("ADMIN_USERNAME", fc.Auth.AdminUsername, "admin"),
+		AdminPassword:          pickStr("ADMIN_PASSWORD", fc.Auth.AdminPassword, ""),
+		StorageDriver:          pickStr("STORAGE_DRIVER", fc.Storage.Driver, "local"),
+		StorageRoot:            pickStr("STORAGE_ROOT", fc.Storage.Root, "./data"),
+		EngineConcurrency:      pickInt("ENGINE_CONCURRENCY", fc.Engine.Concurrency, 2),
+		EnginePollIdleMS:       pickInt("ENGINE_POLL_IDLE_MS", fc.Engine.PollIdleMS, 2000),
+		EngineLeaseSeconds:     pickInt("ENGINE_LEASE_SECONDS", fc.Engine.LeaseSeconds, 90),
+		EngineHeartbeatSeconds: pickInt("ENGINE_HEARTBEAT_SECONDS", fc.Engine.HeartbeatSeconds, 15),
+		IconifyCollectionsURL:  pickStr("ICONIFY_COLLECTIONS_URL", fc.Iconify.CollectionsURL, "https://raw.githubusercontent.com/iconify/icon-sets/master/collections.json"),
+		IconifyJSONBaseURL:     pickStr("ICONIFY_JSON_BASE_URL", fc.Iconify.JSONBaseURL, "https://raw.githubusercontent.com/iconify/icon-sets/master/json"),
+		MaxUploadBytes:         pickInt64("MAX_UPLOAD_BYTES", fc.Limits.MaxUploadBytes, 1048576),
+		MaxUploadFiles:         pickInt("MAX_UPLOAD_FILES", fc.Limits.MaxUploadFiles, 100),
+		MaxZipTotalBytes:       pickInt64("MAX_ZIP_TOTAL_BYTES", fc.Limits.MaxZipTotalBytes, 52428800),
+		MaxZipFiles:            pickInt("MAX_ZIP_FILES", fc.Limits.MaxZipFiles, 2000),
+		MaxJSONBytes:           pickInt64("MAX_JSON_BYTES", fc.Limits.MaxJSONBytes, 10485760),
 	}
 
 	if c.DatabaseDSN == "" {
 		return nil, fmt.Errorf("DATABASE_DSN is required (config.yaml database.dsn or env)")
+	}
+	c.DatabaseDriver = pickStr("DATABASE_DRIVER", fc.Database.Driver, "")
+	if c.DatabaseDriver == "" {
+		c.DatabaseDriver = detectDriver(c.DatabaseDSN)
+	}
+	if c.DatabaseDriver != "mysql" && c.DatabaseDriver != "postgres" {
+		return nil, fmt.Errorf("database driver must be mysql or postgres, got %q", c.DatabaseDriver)
 	}
 	if c.JWTSecret == "" {
 		return nil, fmt.Errorf("JWT_SECRET is required (config.yaml auth.jwt_secret or env)")
@@ -156,12 +166,28 @@ func Load() (*Config, error) {
 // RedactedDSN returns the DSN with the password masked, safe for logs.
 func (c *Config) RedactedDSN() string {
 	dsn := c.DatabaseDSN
+	if c.DatabaseDriver == "postgres" {
+		if u, err := url.Parse(dsn); err == nil && u.User != nil {
+			if _, hasPw := u.User.Password(); hasPw {
+				u.User = url.UserPassword(u.User.Username(), "***")
+				return u.String()
+			}
+		}
+		return dsn
+	}
 	if i := strings.Index(dsn, ":"); i >= 0 {
 		if j := strings.Index(dsn[i:], "@"); j >= 0 {
 			dsn = dsn[:i+1] + "***" + dsn[i+j:]
 		}
 	}
 	return dsn
+}
+
+func detectDriver(dsn string) string {
+	if strings.HasPrefix(dsn, "postgres://") || strings.HasPrefix(dsn, "postgresql://") || strings.Contains(dsn, "host=") {
+		return "postgres"
+	}
+	return "mysql"
 }
 
 func pickStr(key, fileVal, def string) string {

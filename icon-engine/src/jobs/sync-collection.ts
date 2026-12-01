@@ -1,5 +1,5 @@
 import { validateIconSet } from '@iconify/utils';
-import { pool } from '../db.js';
+import { pool, isPg, NOW3 } from '../db.js';
 import { writeAtomic } from '../storage/adapter.js';
 import { fetchWithRetry, collectionsUrl, collectionJsonUrl } from '../upstream/iconify.js';
 import { assertJsonSize, SecurityError } from '../security/limits.js';
@@ -28,7 +28,7 @@ function pickUrl(v: any): string {
 async function finishSyncTask(id: number | undefined, status: number, version: string, error: string): Promise<void> {
   if (!id) return;
   await pool.query(
-    'UPDATE icon_sync_task SET status=?, upstream_version=?, error_message=?, finished_at=NOW() WHERE id=?',
+    `UPDATE icon_sync_task SET status=?, upstream_version=?, error_message=?, finished_at=${NOW3} WHERE id=?`,
     [status, version, error, id],
   );
 }
@@ -46,14 +46,19 @@ export async function runSyncCollection(payload: SyncPayload, _ctx: JobContext):
         const author = pickText(meta.author);
         const license = pickText(meta.license);
         const licenseUrl = pickUrl(meta.license);
-        await conn.query(
-          `INSERT INTO icon_collection (prefix, name, total, author, license, license_url, version, category, synced_at)
-           VALUES (?,?,?,?,?,?,?,?,NOW())
-           ON DUPLICATE KEY UPDATE name=VALUES(name), total=VALUES(total), author=VALUES(author),
-             license=VALUES(license), license_url=VALUES(license_url), version=VALUES(version),
-             category=VALUES(category), synced_at=NOW()`,
-          [prefix, meta.name || prefix, meta.total || 0, author, license, licenseUrl, meta.version || '', meta.category || ''],
-        );
+        const cols = 'prefix, name, total, author, license, license_url, version, category, synced_at';
+        const upsertSql = isPg
+          ? `INSERT INTO icon_collection (${cols})
+             VALUES (?,?,?,?,?,?,?,?,${NOW3})
+             ON CONFLICT (prefix) DO UPDATE SET name=EXCLUDED.name, total=EXCLUDED.total, author=EXCLUDED.author,
+               license=EXCLUDED.license, license_url=EXCLUDED.license_url, version=EXCLUDED.version,
+               category=EXCLUDED.category, synced_at=${NOW3}`
+          : `INSERT INTO icon_collection (${cols})
+             VALUES (?,?,?,?,?,?,?,?,${NOW3})
+             ON DUPLICATE KEY UPDATE name=VALUES(name), total=VALUES(total), author=VALUES(author),
+               license=VALUES(license), license_url=VALUES(license_url), version=VALUES(version),
+               category=VALUES(category), synced_at=${NOW3}`;
+        await conn.query(upsertSql, [prefix, meta.name || prefix, meta.total || 0, author, license, licenseUrl, meta.version || '', meta.category || '']);
         count++;
       }
       await conn.commit();
@@ -74,7 +79,7 @@ export async function runSyncCollection(payload: SyncPayload, _ctx: JobContext):
   if (!/^[a-z0-9-]{2,32}$/.test(prefix)) {
     throw new SecurityError('PREFIX_INVALID', `invalid prefix: ${prefix}`);
   }
-  const [collRows] = await pool.query('SELECT e_tag AS etag, version FROM icon_collection WHERE prefix=?', [prefix]);
+  const { rows: collRows } = await pool.query('SELECT e_tag AS etag, version FROM icon_collection WHERE prefix=?', [prefix]);
   const coll = (collRows as Array<{ etag: string; version: string }>)[0];
   let text: string;
   let etag = coll?.etag || '';
@@ -98,7 +103,7 @@ export async function runSyncCollection(payload: SyncPayload, _ctx: JobContext):
   const version = validated.info?.version || coll?.version || '';
   await writeAtomic(`cache/iconify/json/${prefix}.json`, JSON.stringify(validated));
   await pool.query(
-    'UPDATE icon_collection SET cached=1, cached_version=?, e_tag=?, synced_at=NOW() WHERE prefix=?',
+    `UPDATE icon_collection SET cached=1, cached_version=?, e_tag=?, synced_at=${NOW3} WHERE prefix=?`,
     [version, etag, prefix],
   );
   await finishSyncTask(payload.sync_task_id, 2, version, '');

@@ -42,7 +42,7 @@ type IconItem struct {
 	Title         string    `gorm:"size:255;not null;default:''" json:"title"`
 	Width         int       `gorm:"not null;default:24" json:"width"`
 	Height        int       `gorm:"not null;default:24" json:"height"`
-	Body          string    `gorm:"type:longtext;not null" json:"body"`
+	Body          string    `gorm:"not null" json:"body"`
 	OriginalFile  string    `gorm:"size:500;not null;default:''" json:"original_file"`
 	ProcessedFile string    `gorm:"size:500;not null;default:''" json:"processed_file"`
 	ContentHash   string    `gorm:"size:64;not null;index:idx_content_hash" json:"content_hash"`

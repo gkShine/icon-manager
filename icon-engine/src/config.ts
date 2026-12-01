@@ -6,7 +6,7 @@ import { load } from 'js-yaml';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 interface FileConfig {
-  database?: { host?: string; port?: number; user?: string; password?: string; name?: string };
+  database?: { driver?: string; dsn?: string; host?: string; port?: number; user?: string; password?: string; name?: string };
   storage?: { root?: string };
   engine?: { concurrency?: number; poll_idle_ms?: number; lease_seconds?: number; heartbeat_seconds?: number };
   iconify?: { collections_url?: string; json_base_url?: string };
@@ -46,6 +46,16 @@ function loadFile(): FileConfig {
 
 const fc = loadFile();
 
+const dbDsn = str('DATABASE_DSN', fc.database?.dsn, '');
+const dbDriver = str('DATABASE_DRIVER', fc.database?.driver, '')
+  || (/^postgres(ql)?:\/\//.test(dbDsn) || dbDsn.includes('host=') ? 'postgres' : 'mysql');
+
+// A postgres URL DSN carries all connection fields; individual fields still win.
+let dsnUrl: URL | null = null;
+if (dbDriver === 'postgres' && /^postgres(ql)?:\/\//.test(dbDsn)) {
+  try { dsnUrl = new URL(dbDsn); } catch { dsnUrl = null; }
+}
+
 function str(key: string, fileVal: string | undefined, def: string): string {
   return process.env[key] || fileVal || def;
 }
@@ -61,11 +71,12 @@ function int(key: string, fileVal: number | undefined, def: number): number {
 
 export const config = {
   db: {
-    host: str('DB_HOST', fc.database?.host, '127.0.0.1'),
-    port: int('DB_PORT', fc.database?.port, 3306),
-    user: str('DB_USER', fc.database?.user, 'icons'),
-    password: str('DB_PASSWORD', fc.database?.password, ''),
-    database: str('DB_NAME', fc.database?.name, 'icons'),
+    driver: dbDriver,
+    host: str('DB_HOST', fc.database?.host, dsnUrl?.hostname || '127.0.0.1'),
+    port: int('DB_PORT', fc.database?.port, dsnUrl?.port ? parseInt(dsnUrl.port, 10) : (dbDriver === 'postgres' ? 5432 : 3306)),
+    user: str('DB_USER', fc.database?.user, dsnUrl ? decodeURIComponent(dsnUrl.username) : 'icons'),
+    password: str('DB_PASSWORD', fc.database?.password, dsnUrl ? decodeURIComponent(dsnUrl.password) : ''),
+    database: str('DB_NAME', fc.database?.name, dsnUrl?.pathname.slice(1) || 'icons'),
   },
   storageRoot: path.resolve(str('STORAGE_ROOT', fc.storage?.root, './data')),
   concurrency: int('ENGINE_CONCURRENCY', fc.engine?.concurrency, 2),

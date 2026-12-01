@@ -8,7 +8,7 @@ type IconVersion struct {
 	IconID       uint64    `gorm:"not null;index:idx_version_icon" json:"icon_id"`
 	VersionNo    int       `gorm:"not null;default:1" json:"version_no"`
 	ContentHash  string    `gorm:"size:64;not null;default:''" json:"content_hash"`
-	BodySnapshot string    `gorm:"type:longtext" json:"body_snapshot"`
+	BodySnapshot string    `json:"body_snapshot"`
 	ChangeType   string    `gorm:"size:32;not null;default:''" json:"change_type"`
 	ChangedBy    uint64    `gorm:"not null;default:0" json:"changed_by"`
 	CreatedAt    time.Time `json:"created_at"`

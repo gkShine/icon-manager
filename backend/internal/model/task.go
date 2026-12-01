@@ -8,8 +8,8 @@ type EngineTask struct {
 	TaskType        string     `gorm:"size:32;not null" json:"task_type"`
 	Status          int8       `gorm:"not null;default:0;index:idx_claim,priority:1;index:idx_lease,priority:1" json:"status"` // 0 queued 1 running 2 succeeded 3 failed 4 cancelled
 	Priority        int        `gorm:"not null;default:0;index:idx_claim,priority:3" json:"priority"`
-	Payload         string     `gorm:"type:longtext;not null" json:"payload"`
-	Result          string     `gorm:"type:longtext" json:"result"`
+	Payload         string     `gorm:"not null" json:"payload"`
+	Result          string     `gorm:"type:text" json:"result"`
 	ErrorCode       string     `gorm:"size:64;not null;default:''" json:"error_code"`
 	ErrorMessage    string     `gorm:"type:text" json:"error_message"`
 	RefType         string     `gorm:"size:32;not null;default:'';index:idx_ref,priority:1" json:"ref_type"`

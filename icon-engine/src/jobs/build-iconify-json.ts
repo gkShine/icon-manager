@@ -1,6 +1,6 @@
 import { blankIconSet } from '@iconify/tools';
 import { validateIconSet } from '@iconify/utils';
-import { pool } from '../db.js';
+import { pool, NOW3 } from '../db.js';
 import { readKeyText, writeAtomic, deleteKey, sha256Hex } from '../storage/adapter.js';
 import { buildLicenseSummary, type LicenseSourceItem } from '../domain/license.js';
 import { buildVuePackage } from './vue-package.js';
@@ -145,7 +145,7 @@ export async function runBuildIconifyJson(payload: { snapshot_key: string; expor
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
-    const [rows] = await conn.query(
+    const { rows } = await conn.query(
       "SELECT id, content_hash, file_path FROM icon_export WHERE library_id=? AND version=? AND status=2 AND id<>?",
       [snap.library_id, snap.version, snap.export_id],
     );
@@ -160,7 +160,7 @@ export async function runBuildIconifyJson(payload: { snapshot_key: string; expor
     await writeAtomic(licensesKey, JSON.stringify(licenseSummary, null, 2));
     await writeAtomic(manifestKey, JSON.stringify(manifest, null, 2));
     await conn.query(
-      "UPDATE icon_export SET status=2, file_path=?, content_hash=?, icon_count=?, error_message='', finished_at=NOW() WHERE id=?",
+      `UPDATE icon_export SET status=2, file_path=?, content_hash=?, icon_count=?, error_message='', finished_at=${NOW3} WHERE id=?`,
       [fileKey, contentHash, iconCount, snap.export_id],
     );
     await conn.commit();

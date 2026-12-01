@@ -9,7 +9,7 @@
 | `frontend/` | Vue3 + TS + Vite + Element Plus + Pinia + `@iconify/vue` | UI；**绝不 `v-html`，绝不请求公共 Iconify API**，仅渲染本地注册图标 |
 | `backend/` | Go (Gin + GORM + JWT) | REST API、认证、元数据、任务编排、存储原始字节。**不解析 SVG/XML，不序列化 IconifyJSON** |
 | `icon-engine/` | Node22 + TS + `@iconify/tools` + `saxes` | 无公网端口的 worker：SVG 安全管线、IconifyJSON 构建/校验、上游同步 |
-| 远程 MySQL/MariaDB | `config.yaml` 的 `database.dsn` | 元数据 + DB 任务队列 `engine_task`（乐观领取 + 租约/心跳/reaper） |
+| 远程 MySQL/MariaDB/PostgreSQL | `config.yaml` 的 `database.dsn` | 元数据 + DB 任务队列 `engine_task`（乐观领取 + 租约/心跳/reaper） |
 | `data/` | 文件系统 | `original/ processed/ cache/iconify/ exports/ tmp/`，api 与 engine 共享 |
 
 任务协议、安全管线与确定性导出的细节见 `docs/`。
@@ -53,7 +53,7 @@ make down    # 停止
 | `docker.io/s6733758/icon-manager-engine` | Node22 图标安全处理引擎（无公网端口） |
 | `docker.io/s6733758/icon-manager-web` | nginx + 前端静态资源（SPA + `/api` 同源代理） |
 
-前置条件：Docker 20.10+ 与 compose v2 插件；一个可达的 MySQL/MariaDB 实例（先建好库与账号，表结构由 api 启动时自动迁移）。
+前置条件：Docker 20.10+ 与 compose v2 插件；一个可达的 MySQL/MariaDB 或 PostgreSQL 实例（先建好库与账号，表结构由 api 启动时自动迁移）。数据库方言由 `database.driver`（`mysql` / `postgres`）指定，留空时按 DSN 自动识别；PostgreSQL 使用 `postgres://user:pass@host:5432/db?sslmode=disable` 形式 DSN（见 `config.yaml.example`）。
 
 ### 方式 A：克隆仓库
 
