@@ -10,7 +10,7 @@
 | `backend/` | Go (Gin + GORM + JWT) | REST API、认证、元数据、任务编排、存储原始字节。**不解析 SVG/XML，不序列化 IconifyJSON** |
 | `icon-engine/` | Node22 + TS + `@iconify/tools` + `saxes` | 无公网端口的 worker：SVG 安全管线、IconifyJSON 构建/校验、上游同步 |
 | 远程 MySQL/MariaDB/PostgreSQL | `config.yaml` 的 `database.dsn` | 元数据 + DB 任务队列 `engine_task`（乐观领取 + 租约/心跳/reaper） |
-| `data/` | 文件系统 | `original/ processed/ cache/iconify/ exports/ tmp/`，api 与 engine 共享 |
+| `data/` / 命名卷 | 文件系统 / Docker volume | `original/ processed/ cache/iconify/ exports/ tmp/`，api 与 engine 共享（compose 部署用命名卷 `icon-manager_icon-data`，本地开发用 `data/` 目录） |
 
 任务协议、安全管线与确定性导出的细节见 `docs/`。
 
@@ -35,7 +35,7 @@ cp config.yaml.example config.yaml   # 填数据库与凭证；STORAGE_ROOT 在�
 make up                       # docker compose -f deploy/compose.yaml up --build -d
 ```
 
-经 nginx 访问 http://localhost:8088 （SPA + `/api` 同源代理）。`api` 与 `engine` 共享 `../data:/data` 卷，并挂载 `config.yaml`（改配置后 `docker compose -f deploy/compose.yaml restart api engine` 即生效，无需重建镜像）。
+经 nginx 访问 http://localhost:8088 （SPA + `/api` 同源代理）。`api` 与 `engine` 共享命名卷 `icon-data`（实际名 `icon-manager_icon-data`，`down` 不删除）；配置也在卷内（`/data/config.yaml`）：首次 `up` 时 `init-config` 把宿主机 `config.yaml` 种子进卷（已存在则不覆盖），之后以卷内副本为准，更新后 `docker compose -f deploy/compose.yaml restart api engine` 即生效，无需重建镜像。
 
 ```bash
 make logs    # 跟踪日志
@@ -80,7 +80,7 @@ docker compose -f deploy/compose.hub.yaml up -d
 
 - 打开 http://localhost:8088 ，用 `config.yaml` 的 `auth.admin_username` / `auth.admin_password` 登录。
 - 首次启动 api 执行迁移 + 种子管理员（远程 DB 约 1–3 分钟）；engine/web 等待 api 健康检查通过后才启动，期间 `ps` 显示 starting 属正常。
-- `data/`（original/processed/cache/exports）自动创建于 config.yaml 同级目录，api 与 engine 共享。
+- 图标文件（original/processed/cache/exports）存于命名卷 `icon-manager_icon-data`，api 与 engine 共享；`down` 不删卷，`docker volume rm icon-manager_icon-data` 才会清除数据。
 
 ### 常用操作
 
@@ -89,13 +89,24 @@ docker compose -f deploy/compose.hub.yaml logs -f             # 跟踪日志
 docker compose -f deploy/compose.hub.yaml ps                  # 服务状态
 docker compose -f deploy/compose.hub.yaml pull && \
 docker compose -f deploy/compose.hub.yaml up -d               # 升级到最新镜像
-docker compose -f deploy/compose.hub.yaml restart api engine  # 修改 config.yaml 后生效
-docker compose -f deploy/compose.hub.yaml down                # 停止（不删数据）
+docker compose -f deploy/compose.hub.yaml down                # 停止（不删数据与配置）
+```
+
+修改配置（配置存于卷内 `/data/config.yaml`，首次启动由宿主机 `config.yaml` 种子而来）：
+
+```bash
+# 方式一：用宿主机文件覆盖卷内配置
+docker run --rm -v icon-manager_icon-data:/data -v "$PWD/config.yaml:/src/config.yaml:ro" \
+  alpine cp /src/config.yaml /data/config.yaml
+# 方式二：直接编辑卷内配置
+docker run --rm -it -v icon-manager_icon-data:/data alpine vi /data/config.yaml
+# 改完重启生效
+docker compose -f deploy/compose.hub.yaml restart api engine
 ```
 
 ### 说明
 
-- 镜像不含任何凭证；数据库 / JWT / 管理员密码均经挂载的 `config.yaml` 注入（优先级：环境变量 > config.yaml > 内置默认值）。
+- 镜像不含任何凭证；数据库 / JWT / 管理员密码均经卷内 `config.yaml` 注入（优先级：环境变量 > config.yaml > 内置默认值）。
 - 改对外端口：编辑 `deploy/compose.hub.yaml` 中 web 的 `ports: "8088:80"`。
 - 需要本地构建或改代码时用 `deploy/compose.yaml`（见上一节）。
 

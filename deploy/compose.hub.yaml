@@ -1,22 +1,35 @@
 # Docker Hub 预构建镜像编排：无需本地构建，直接拉取 s6733758/icon-manager-* 镜像。
 # 用法见 README「Docker Hub 镜像编排安装」。目录约定：
 #   icon-manager/
-#     config.yaml            <- cp config.yaml.example config.yaml 后填写
-#     data/                  <- 自动创建，api/engine 共享存储
+#     config.yaml            <- 首次启动的种子配置（cp config.yaml.example config.yaml 后填写）
 #     deploy/compose.hub.yaml
 #     deploy/nginx/default.conf
+# 图标文件与运行配置均存于命名卷 icon-manager_icon-data：
+#   首次 up 时 init-config 把宿主机 config.yaml 复制进卷（/data/config.yaml，已存在则不覆盖）；
+#   之后配置以卷内为准，更新方式见 README。
 name: icon-manager
 
 services:
+  init-config:
+    image: alpine:3.20
+    volumes:
+      - icon-data:/data
+      - ../config.yaml:/seed/config.yaml:ro
+    command: sh -c 'test -f /data/config.yaml || cp /seed/config.yaml /data/config.yaml'
+    restart: "no"
+
   api:
     image: docker.io/s6733758/icon-manager-api:latest
     environment:
       APP_ENV: prod
       API_ADDR: ":8080"
       STORAGE_ROOT: /data
+      CONFIG_FILE: /data/config.yaml
     volumes:
-      - ../data:/data
-      - ../config.yaml:/app/config.yaml:ro
+      - icon-data:/data
+    depends_on:
+      init-config:
+        condition: service_completed_successfully
     expose:
       - "8080"
     restart: unless-stopped
@@ -38,10 +51,12 @@ services:
     environment:
       NODE_ENV: production
       STORAGE_ROOT: /data
+      CONFIG_FILE: /data/config.yaml
     volumes:
-      - ../data:/data
-      - ../config.yaml:/app/config.yaml:ro
+      - icon-data:/data
     depends_on:
+      init-config:
+        condition: service_completed_successfully
       api:
         condition: service_healthy
     restart: unless-stopped
@@ -77,3 +92,6 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+
+volumes:
+  icon-data:
