@@ -25,9 +25,13 @@ interface FileConfig {
 function loadFile(): FileConfig {
   const candidates = [
     process.env.CONFIG_FILE,
+    'configs/config.yaml',
     'config.yaml',
+    '../configs/config.yaml',
     '../config.yaml',
+    path.resolve(__dirname, '../../configs/config.yaml'),
     path.resolve(__dirname, '../../config.yaml'),
+    path.resolve(__dirname, '../configs/config.yaml'),
     path.resolve(__dirname, '../config.yaml'),
   ];
   for (const p of candidates) {

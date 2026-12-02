@@ -90,7 +90,7 @@ type fileConfig struct {
 
 func loadFile() (fileConfig, error) {
 	var fc fileConfig
-	paths := []string{os.Getenv("CONFIG_FILE"), "config.yaml", "../config.yaml", "../../config.yaml"}
+	paths := []string{os.Getenv("CONFIG_FILE"), "configs/config.yaml", "config.yaml", "../configs/config.yaml", "../config.yaml", "../../configs/config.yaml", "../../config.yaml"}
 	for _, p := range paths {
 		if p == "" {
 			continue

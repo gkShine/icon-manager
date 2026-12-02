@@ -39,4 +39,4 @@ logs/
 # pnpm
 .pnpm-store/
 # Local secrets/config
-config.yaml
+configs/config.yaml

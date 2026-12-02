@@ -1,14 +1,6 @@
 name: icon-manager
 
 services:
-  init-config:
-    image: alpine:3.20
-    volumes:
-      - icon-data:/data
-      - ../config.yaml:/seed/config.yaml:ro
-    command: sh -c 'test -f /data/config.yaml || cp /seed/config.yaml /data/config.yaml'
-    restart: "no"
-
   api:
     build:
       context: ../backend
@@ -17,12 +9,10 @@ services:
       APP_ENV: prod
       API_ADDR: ":8080"
       STORAGE_ROOT: /data
-      CONFIG_FILE: /data/config.yaml
+      CONFIG_FILE: /app/configs/config.yaml
     volumes:
       - icon-data:/data
-    depends_on:
-      init-config:
-        condition: service_completed_successfully
+      - ../configs:/app/configs:ro
     expose:
       - "8080"
     restart: unless-stopped
@@ -46,12 +36,11 @@ services:
     environment:
       NODE_ENV: production
       STORAGE_ROOT: /data
-      CONFIG_FILE: /data/config.yaml
+      CONFIG_FILE: /app/configs/config.yaml
     volumes:
       - icon-data:/data
+      - ../configs:/app/configs:ro
     depends_on:
-      init-config:
-        condition: service_completed_successfully
       api:
         condition: service_healthy
     restart: unless-stopped
