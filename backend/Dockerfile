@@ -18,8 +18,9 @@ COPY --from=webbuild /repo/frontend/dist ./internal/webui/dist
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/server ./cmd/server
 
 FROM alpine:3.20
+# uid/gid 1000 与 engine 的 node 用户一致：共享卷 icon-data 双方都可写。
 RUN apk add --no-cache ca-certificates tzdata \
-  && addgroup -S app && adduser -S -G app app \
+  && addgroup -g 1000 app && adduser -u 1000 -G app -S app \
   && mkdir -p /data && chown -R app:app /data
 WORKDIR /app
 COPY --from=build /out/server /app/server

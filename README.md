@@ -111,6 +111,7 @@ docker compose -f deploy/compose.hub.yaml restart api engine
 ### 说明
 
 - 镜像不含任何凭证；数据库 / JWT / 管理员密码均经挂载的 `configs/config.yaml` 注入（优先级：环境变量 > config.yaml > 内置默认值）。
+- api 与 engine 均以 uid/gid 1000 运行，共享卷双方可写。若卷由历史 `docker cp`（root）迁移导致写入 permission denied / 导入 500，用一次性容器修复属主：`docker run --rm -v icon-manager_icon-data:/data alpine:3.20 chown -R 1000:1000 /data`。
 - 改对外端口：编辑宿主机 nginx 配置中的 `listen`（参考配置为 8088）。
 - api 仅绑定宿主机回环 `127.0.0.1:8080`；nginx 与 Docker 不同机时，调整 compose 的 `ports` 绑定与 nginx `proxy_pass` 地址。
 - 需要本地构建或改代码时用 `deploy/compose.yaml`（见上一节）。
