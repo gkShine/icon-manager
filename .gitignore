@@ -9,6 +9,9 @@ frontend/dist/
 icon-engine/dist/
 backend/bin/
 backend/tmp/
+# go:embed placeholder must stay tracked
+!backend/internal/webui/dist/
+!backend/internal/webui/dist/.gitkeep
 
 # Environment / secrets
 .env

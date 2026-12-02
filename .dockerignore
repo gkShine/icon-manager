@@ -1,0 +1,19 @@
+# Keep build contexts small and secrets out of images.
+.git
+.qoder
+node_modules
+**/node_modules
+data
+web-dist
+dist
+**/dist
+!backend/internal/webui/dist
+backend/bin
+backend/tmp
+configs
+.env
+.env.*
+*.log
+logs
+docs
+deploy

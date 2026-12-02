@@ -33,7 +33,7 @@ test-engine: ## Run engine vitest suite
 vet: ## go vet + go test
 	cd backend && go vet ./... && go test ./...
 
-up: ## docker compose up --build (nginx :8088)
+up: ## docker compose up --build (api 127.0.0.1:8080 with embedded UI + engine; host nginx proxies/caches)
 	docker compose -f deploy/compose.yaml up --build -d
 
 down: ## docker compose down
