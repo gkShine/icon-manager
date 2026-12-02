@@ -11,6 +11,7 @@
 | `icon-engine/` | Node22 + TS + `@iconify/tools` + `saxes` | 无公网端口的 worker：SVG 安全管线、IconifyJSON 构建/校验、上游同步 |
 | 远程 MySQL/MariaDB/PostgreSQL | `configs/config.yaml` 的 `database.dsn` | 元数据 + DB 任务队列 `engine_task`（乐观领取 + 租约/心跳/reaper） |
 | `data/` / 命名卷 | 文件系统 / Docker volume | `original/ processed/ cache/iconify/ exports/ tmp/`，api 与 engine 共享（compose 部署用命名卷 `icon-manager_icon-data`，本地开发用 `data/` 目录） |
+| `configs/` / 命名卷 `icon-config` | bind 型 Docker volume | 配置文件映射：卷内容即宿主机 `configs/` 目录，只读挂载进 api/engine（`/app/configs`） |
 
 任务协议、安全管线与确定性导出的细节见 `docs/`。
 
@@ -37,7 +38,7 @@ cp configs/config.yaml.example configs/config.yaml   # 填数据库与凭证；S
 make up                       # docker compose -f deploy/compose.yaml up --build -d（api 映射 127.0.0.1:8080，含内嵌前端）
 ```
 
-配置宿主机 nginx：把 `deploy/nginx/default.conf` 复制进 nginx 的 `conf.d/`（纯代理缓存配置，无需改 root），确认 `proxy_cache_path` 目录存在且 nginx 用户可写，然后 `nginx -t && nginx -s reload`。经外部 nginx 访问 http://localhost:8088 。`api` 与 `engine` 共享命名卷 `icon-data`（实际名 `icon-manager_icon-data`，`down` 不删除）；`configs/` 目录只读挂载进容器（`CONFIG_FILE=/app/configs/config.yaml`），改配置后 `docker compose -f deploy/compose.yaml restart api engine` 即生效，无需重建镜像。
+配置宿主机 nginx：把 `deploy/nginx/default.conf` 复制进 nginx 的 `conf.d/`（纯代理缓存配置，无需改 root），确认 `proxy_cache_path` 目录存在且 nginx 用户可写，然后 `nginx -t && nginx -s reload`。经外部 nginx 访问 http://localhost:8088 。`api` 与 `engine` 共享命名卷 `icon-data`（实际名 `icon-manager_icon-data`，`down` 不删除）；`configs/` 经 bind 型命名卷 `icon-config` 只读挂载进容器（`CONFIG_FILE=/app/configs/config.yaml`，卷内容即宿主机 `configs/` 目录），改配置后 `docker compose -f deploy/compose.yaml restart api engine` 即生效，无需重建镜像。注意 compose 须在含 `configs/` 的目录下执行（卷设备路径用 `${PWD}/configs` 插值）。
 
 ```bash
 make logs    # 跟踪日志
@@ -86,6 +87,7 @@ docker compose -f deploy/compose.hub.yaml up -d
 - 打开 http://localhost:8088 （宿主机 nginx 监听端口），用 `configs/config.yaml` 的 `auth.admin_username` / `auth.admin_password` 登录。
 - 首次启动 api 执行迁移 + 种子管理员（远程 DB 约 1–3 分钟）；engine 等待 api 健康检查通过后才启动，期间 `ps` 显示 starting 属正常。
 - 图标文件（original/processed/cache/exports）存于命名卷 `icon-manager_icon-data`，api 与 engine 共享；`down` 不删卷，`docker volume rm icon-manager_icon-data` 才会清除数据。
+- 配置经 bind 型命名卷 `icon-manager_icon-config` 映射（内容即宿主机 `configs/` 目录）；compose 须在含 `configs/` 的目录下执行。
 
 ### 常用操作
 
@@ -99,7 +101,7 @@ docker compose -f deploy/compose.hub.yaml down                # 停止（不删�
 
 前端随 api 镜像发布：升级执行 `pull && up -d` 即同时更新 API 与内嵌前端；nginx 缓存键含 URI，哈希文件名变化后自然失效。
 
-修改配置：直接编辑 `configs/config.yaml`（目录只读挂载进容器），然后重启生效：
+修改配置：直接编辑 `configs/config.yaml`（经 icon-config 卷只读挂载进容器），然后重启生效：
 
 ```bash
 vi configs/config.yaml

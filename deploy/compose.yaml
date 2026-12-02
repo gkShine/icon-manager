@@ -14,7 +14,7 @@ services:
       CONFIG_FILE: /app/configs/config.yaml
     volumes:
       - icon-data:/data
-      - ../configs:/app/configs:ro
+      - icon-config:/app/configs:ro
     ports:
       - "127.0.0.1:8080:8080"
     restart: unless-stopped
@@ -41,7 +41,7 @@ services:
       CONFIG_FILE: /app/configs/config.yaml
     volumes:
       - icon-data:/data
-      - ../configs:/app/configs:ro
+      - icon-config:/app/configs:ro
     depends_on:
       api:
         condition: service_healthy
@@ -60,3 +60,10 @@ services:
 
 volumes:
   icon-data:
+  # bind 型命名卷：内容即宿主机 configs/ 目录（须在含 configs/ 的目录下执行 compose，${PWD} 插值）。
+  icon-config:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${PWD}/configs

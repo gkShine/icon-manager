@@ -7,7 +7,7 @@
 #     deploy/compose.hub.yaml
 #     deploy/nginx/default.conf  <- 外部 nginx 参考配置（复制进宿主机 nginx conf.d/）
 # 图标文件存于命名卷 icon-manager_icon-data（api/engine 共享，down 不删除）；
-# configs/ 目录只读挂载进容器，改配置后 restart api engine 即生效。
+# configs/ 经 bind 型命名卷 icon-config 只读挂载进容器，改配置后 restart api engine 即生效。
 name: icon-manager
 
 services:
@@ -20,7 +20,7 @@ services:
       CONFIG_FILE: /app/configs/config.yaml
     volumes:
       - icon-data:/data
-      - ../configs:/app/configs:ro
+      - icon-config:/app/configs:ro
     ports:
       - "127.0.0.1:8080:8080"
     restart: unless-stopped
@@ -45,7 +45,7 @@ services:
       CONFIG_FILE: /app/configs/config.yaml
     volumes:
       - icon-data:/data
-      - ../configs:/app/configs:ro
+      - icon-config:/app/configs:ro
     depends_on:
       api:
         condition: service_healthy
@@ -64,3 +64,10 @@ services:
 
 volumes:
   icon-data:
+  # bind 型命名卷：内容即宿主机 configs/ 目录（须在含 configs/ 的目录下执行 compose，${PWD} 插值）。
+  icon-config:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${PWD}/configs
